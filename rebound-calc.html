@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>房屋鉴定计算小工具 · 回弹法测强</title>
+<style>
+:root{
+  --bg:#f4f6fa;--card:#fff;--fg:#1f2329;--sub:#646a73;--line:#e5e8ef;
+  --brand:#2b6cb0;--brand-soft:#eaf2fb;--shadow:0 2px 10px rgba(31,35,41,.06);
+  --ok:#2f9e8f;--warn:#d98324;--danger:#d24a4a;--panel:#f8f9fc;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#14161b;--card:#1e2128;--fg:#e6e8ec;--sub:#9aa1ad;--line:#30343d;
+    --brand:#5a9de0;--brand-soft:#1d3046;--shadow:0 2px 12px rgba(0,0,0,.3);--panel:#181b21;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;position:sticky;top:0;z-index:30}
+h1{font-size:17px;margin:0;font-weight:650}
+.h-sub{color:var(--sub);font-size:12px}
+.spacer{margin-left:auto}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:7px 12px;border-radius:8px;transition:.15s;white-space:nowrap}
+button:hover{border-color:var(--brand);color:var(--brand)}
+.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+.primary:hover{color:#fff;filter:brightness(1.06)}
+.wrap{padding:16px 18px 50px;display:grid;grid-template-columns:minmax(320px,400px) 1fr;gap:16px}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:var(--shadow)}
+.card h2{font-size:15px;margin:0 0 14px;font-weight:600}
+.curve-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+select{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+label{display:block;font-size:12px;color:var(--sub);margin:12px 0 5px}
+.grid16{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.grid16 input{width:100%;padding:8px 4px;text-align:center;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--fg);font:inherit}
+.grid16 input:focus{outline:none;border-color:var(--brand);background:var(--brand-soft)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.row>div{flex:1;min-width:110px}
+.small{font-size:12px;color:var(--sub)}
+.bulk{width:100%;padding:9px 10px;border:1px dashed var(--line);border-radius:8px;background:var(--panel);color:var(--fg);font:inherit}
+.live{margin-top:14px;padding:12px;background:var(--brand-soft);border-radius:9px;display:flex;gap:18px;flex-wrap:wrap}
+.live div{min-width:80px}
+.live b{font-size:18px;color:var(--brand)}
+.live span{font-size:12px;color:var(--sub);display:block}
+.tbl-wrap{overflow:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;font-size:13px;white-space:nowrap}
+th{color:var(--sub);font-weight:600;text-align:right;background:var(--panel);position:sticky;top:0}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+tr.del-mark{opacity:.4}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:12px}
+.stat b{font-size:22px;display:block;color:var(--brand)}
+.stat.result b{color:var(--ok)}
+.stat span{font-size:12px;color:var(--sub)}
+.note{font-size:11px;color:var(--sub);line-height:1.6;margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.formula{font-family:ui-monospace,Consolas,monospace;background:var(--panel);padding:6px 9px;border-radius:6px;display:inline-block;color:var(--fg);font-size:12px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 18px;border-radius:8px;z-index:200;display:none;font-size:13px}
+.toast.show{display:block}
+.warnbox{background:#fff7e6;color:#8a5a00;border:1px solid #ffd591;border-radius:8px;padding:8px 11px;font-size:12px;margin-top:10px;display:none}
+@media(prefers-color-scheme:dark){.warnbox{background:#3a2e1a;color:#f0c26a;border-color:#5c4620}}
+</style>
+</head>
+<body>
+<header>
+  <h1>房屋鉴定计算小工具</h1>
+  <span class="h-sub">回弹法测强 · JGJ/T 23-2011</span>
+  <span class="spacer"></span>
+  <button onclick="exportCSV()">导出 CSV</button>
+  <button onclick="clearAll()">清空</button>
+</header>
+
+<div class="wrap">
+  <div class="card">
+    <h2>测区录入</h2>
+    <div class="curve-bar">
+      <label style="margin:0">测强曲线</label>
+      <select id="curve" onchange="switchCurve()">
+        <option value="unified">统一测强曲线（默认）</option>
+        <option value="custom">地区 / 专用测强曲线（自定义系数）</option>
+      </select>
+    </div>
+    <div id="curveInfo" class="small"></div>
+    <div id="customBox" style="display:none">
+      <label>自定义系数 a · b · c（f = a·R^b·10^(c·d)）</label>
+      <div class="row">
+        <div><input type="text" class="bulk" id="cf_a" value="0.0250" oninput="recalcAll()"></div>
+        <div><input type="text" class="bulk" id="cf_b" value="2.0108" oninput="recalcAll()"></div>
+        <div><input type="text" class="bulk" id="cf_c" value="-0.0158" oninput="recalcAll()"></div>
+      </div>
+      <div class="warnbox" id="customWarn">自定义曲线系数须由注册工程师依据经鉴定的地区/专用曲线报告确认后填写。</div>
+    </div>
+
+    <label>16 个回弹值（测区内）</label>
+    <div class="grid16" id="grid16"></div>
+    <label>批量粘贴（空格、逗号或换行分隔 16 个值）</label>
+    <input type="text" class="bulk" id="bulk" placeholder="如：34 36 35 38 33 35 37 36 34 35 36 37 35 34 36 35" oninput="bulkFill()" />
+    <div class="row">
+      <div><label>碳化深度 d（mm）</label><input type="number" step="0.5" min="0" max="6" class="bulk" id="carbon" value="0" oninput="liveCalc()"></div>
+      <div><label>角度修正值</label><input type="number" step="0.1" class="bulk" id="angle" value="0" oninput="liveCalc()"></div>
+      <div><label>浇筑面修正值</label><input type="number" step="0.1" class="bulk" id="surface" value="0" oninput="liveCalc()"></div>
+    </div>
+    <div class="live">
+      <div><b id="liveRm">—</b><span>修正后平均回弹值 Rm</span></div>
+      <div><b id="liveF">—</b><span>测区强度换算值 (MPa)</span></div>
+    </div>
+    <div class="warnbox" id="rangeWarn">注意：当前 Rm 或碳化深度超出统一测强曲线适用范围（Rm 10~60，d 0~6mm），结果仅供参考。</div>
+    <button class="primary" style="width:100%;margin-top:14px" onclick="addZone()">+ 添加该测区</button>
+    <p class="note">测区平均回弹值：从 16 个回弹值中剔除 3 个最大值和 3 个最小值，取剩余 10 个的平均值；再按检测角度、浇筑面按规范查表修正后得 Rm。角度/浇筑面修正值请依据 JGJ/T 23-2011 第 4.2 节查表填写。</p>
+  </div>
+
+  <div>
+    <div class="card" style="margin-bottom:16px">
+      <h2>构件强度推定</h2>
+      <div class="stat-grid" id="stats"></div>
+      <div class="tbl-wrap">
+        <table id="tbl"></table>
+      </div>
+      <p class="note">推定规则（JGJ/T 23-2011 第 6.3 节）：测区数 ≥ 10 时，f<sub>cu,e</sub> = 平均值 − 1.645 × 标准差；测区数 &lt; 10 时，取各测区换算值中的最小值。标准差按样本标准差计算。</p>
+    </div>
+    <div class="card">
+      <h2>计算说明</h2>
+      <p class="small" style="margin:0 0 8px">统一测强曲线（JGJ/T 23-2011 附录 A）：</p>
+      <div class="formula">f<sub>cu,e</sub><sup>c</sup> = 0.0250 · R<sub>m</sub><sup>2.0108</sup> · 10<sup>(−0.0158·d<sub>m</sub>)</sup></div>
+      <p class="note">本工具仅作检测数据整理与计算辅助，不构成鉴定结论。所有数值须由注册工程师对照规范原文复核，最终以国标要求及注册工程师签字确认为准。若工程符合专用或地区测强曲线条件，应按专用→地区→统一的优先级选用曲线。</p>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const KEY='rebound_zones_v1';
+let zones=[];
+
+function initGrid(){
+  const g=document.getElementById('grid16');
+  g.innerHTML=Array.from({length:16},(_,i)=>`<input type="number" step="0.1" id="r${i}" oninput="liveCalc()">`).join('');
+}
+const vals=()=>Array.from({length:16},(_,i)=>parseFloat(document.getElementById('r'+i).value)).filter(v=>!isNaN(v));
+function bulkFill(){
+  const parts=document.getElementById('bulk').value.split(/[\s,，、]+/).filter(x=>x.trim());
+  parts.slice(0,16).forEach((v,i)=>{document.getElementById('r'+i).value=v});
+  liveCalc();
+}
+function curveCoef(){
+  if(document.getElementById('curve').value==='custom'){
+    return {a:parseFloat(document.getElementById('cf_a').value),b:parseFloat(document.getElementById('cf_b').value),c:parseFloat(document.getElementById('cf_c').value)};
+  }
+  return {a:0.0250,b:2.0108,c:-0.0158};
+}
+function strength(Rm,d,coef){return coef.a*Math.pow(Rm,coef.b)*Math.pow(10,coef.c*d)}
+function rawRm(){
+  const v=vals().slice().sort((a,b)=>a-b);
+  if(v.length!==16)return null;
+  const mid=v.slice(3,13);
+  return mid.reduce((s,x)=>s+x,0)/mid.length;
+}
+function liveCalc(){
+  const r=rawRm();
+  const d=parseFloat(document.getElementById('carbon').value)||0;
+  const ang=parseFloat(document.getElementById('angle').value)||0;
+  const sur=parseFloat(document.getElementById('surface').value)||0;
+  if(r===null){document.getElementById('liveRm').textContent='—';document.getElementById('liveF').textContent='—';document.getElementById('rangeWarn').style.display='none';return}
+  const rm=r+ang+sur;
+  const f=strength(rm,d,curveCoef());
+  document.getElementById('liveRm').textContent=rm.toFixed(2);
+  document.getElementById('liveF').textContent=f.toFixed(1);
+  document.getElementById('rangeWarn').style.display=(rm<10||rm>60||d<0||d>6)?'block':'none';
+}
+function switchCurve(){
+  const c=document.getElementById('curve').value==='custom';
+  document.getElementById('customBox').style.display=c?'block':'none';
+  document.getElementById('customWarn').style.display=c?'block':'none';
+  document.getElementById('curveInfo').textContent=c?'按自定义系数计算，请确认系数来源。':'公式：f = 0.0250·R^2.0108·10^(−0.0158·d)，适用 Rm 10~60、d 0~6mm。';
+  liveCalc();recalcAll();
+}
+function addZone(){
+  const r=rawRm();
+  if(r===null){toast('需填满 16 个回弹值');return}
+  const d=parseFloat(document.getElementById('carbon').value)||0;
+  const ang=parseFloat(document.getElementById('angle').value)||0;
+  const sur=parseFloat(document.getElementById('surface').value)||0;
+  const rm=r+ang+sur;
+  zones.push({id:Date.now(),rm,d,angle:ang,surface:sur,f:strength(rm,d,curveCoef())});
+  save();render();toast('已添加测区 '+(zones.length));clearInputs();
+}
+function clearInputs(){
+  for(let i=0;i<16;i++)document.getElementById('r'+i).value='';
+  document.getElementById('bulk').value='';
+  document.getElementById('angle').value='0';document.getElementById('surface').value='0';
+  liveCalc();
+}
+function delZone(id){zones=zones.filter(z=>z.id!==id);save();render()}
+function recalcAll(){
+  const co=curveCoef();
+  zones.forEach(z=>z.f=strength(z.rm,z.d,co));
+  save();render();
+}
+function save(){localStorage.setItem(KEY,JSON.stringify(zones))}
+function load(){try{zones=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){zones=[]}}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function render(){
+  const fs=zones.map(z=>z.f);
+  const n=fs.length;
+  const mean=n?fs.reduce((s,x)=>s+x,0)/n:null;
+  const sd=n>1?Math.sqrt(fs.reduce((s,x)=>s+(x-mean)**2,0)/(n-1)):(n===1?0:null);
+  const推定=n===0?null:(n>=10?mean-1.645*sd:Math.min(...fs));
+  document.getElementById('stats').innerHTML=`
+    <div class="stat"><b>${n}</b><span>测区数</span></div>
+    <div class="stat"><b>${mean!=null?mean.toFixed(2):'—'}</b><span>换算值平均值 (MPa)</span></div>
+    <div class="stat"><b>${sd!=null?sd.toFixed(2):'—'}</b><span>标准差 (MPa)</span></div>
+    <div class="stat result"><b>${推定!=null?推定.toFixed(1):'—'}</b><span>强度推定值 (MPa)</span></div>`;
+  document.getElementById('tbl').innerHTML=`<thead><tr><th>测区</th><th>Rm</th><th>碳化(mm)</th><th>角度修正</th><th>浇筑面修正</th><th>换算值(MPa)</th><th>操作</th></tr></thead><tbody>`+
+    zones.map((z,i)=>`<tr><td>测区 ${i+1}</td><td>${z.rm.toFixed(2)}</td><td>${z.d}</td><td>${z.angle}</td><td>${z.surface}</td><td><b>${z.f.toFixed(1)}</b></td><td><button onclick="delZone(${z.id})">删除</button></td></tr>`).join('')+
+    `</tbody>`;
+}
+function exportCSV(){
+  if(!zones.length){toast('暂无数据');return}
+  const rows=[['测区','Rm','碳化深度(mm)','角度修正','浇筑面修正','强度换算值(MPa)']];
+  zones.forEach((z,i)=>rows.push([i+1,z.rm.toFixed(2),z.d,z.angle,z.surface,z.f.toFixed(2)]));
+  const csv='\uFEFF'+rows.map(r=>r.join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='回弹测强计算_'+new Date().toISOString().slice(0,10)+'.csv';a.click();URL.revokeObjectURL(a.href);
+}
+function clearAll(){if(!zones.length||confirm('确定清空所有测区？')){zones=[];save();render();toast('已清空')}}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2000)}
+
+initGrid();load();switchCurve();render();
+</script>
+</body>
+</html>

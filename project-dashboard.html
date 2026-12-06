@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>鉴定项目管理台</title>
+<script src="https://unpkg.com/cos-js-sdk-v5/dist/cos-js-sdk-v5.min.js"></script>
+<style>
+:root{
+  --bg:#f4f6fa; --card:#fff; --fg:#1f2329; --sub:#646a73; --line:#e5e8ef;
+  --brand:#2b6cb0; --brand-soft:#eaf2fb; --shadow:0 2px 10px rgba(31,35,41,.06);
+  --s1:#8c9bb5; --s2:#2f9e8f; --s3:#d98324; --s4:#2b6cb0; --s5:#7b5ec4; --s6:#3aab6f;
+  --danger:#d24a4a; --ok:#2f9e8f;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#14161b;--card:#1e2128;--fg:#e6e8ec;--sub:#9aa1ad;--line:#30343d;
+    --brand:#5a9de0;--brand-soft:#1d3046;--shadow:0 2px 12px rgba(0,0,0,.3);}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px}
+header{position:sticky;top:0;z-index:50;background:var(--card);border-bottom:1px solid var(--line);padding:12px 18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+h1{font-size:18px;margin:0 14px 0 0;font-weight:650;white-space:nowrap}
+.h-sub{color:var(--sub);font-size:12px;margin-right:auto}
+button,.btn{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:7px 12px;border-radius:8px;transition:.15s;white-space:nowrap}
+button:hover{border-color:var(--brand);color:var(--brand)}
+.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+.primary:hover{color:#fff;filter:brightness(1.06)}
+.sync-pill{font-size:12px;color:var(--sub);display:flex;align-items:center;gap:6px;padding:5px 10px;background:var(--bg);border-radius:20px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--s1)}
+.dot.ok{background:var(--ok)} .dot.warn{background:var(--s3)} .dot.err{background:var(--danger)}
+.wrap{padding:16px 18px 60px}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 16px;box-shadow:var(--shadow);min-width:96px}
+.stat b{font-size:20px;display:block} .stat span{font-size:12px;color:var(--sub)}
+.board{display:grid;grid-template-columns:repeat(6,minmax(210px,1fr));gap:12px;overflow-x:auto;padding-bottom:10px}
+@media(max-width:1100px){.board{grid-template-columns:repeat(3,minmax(230px,1fr))}}
+@media(max-width:720px){.board{grid-template-columns:1fr}}
+.col{background:var(--card);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;min-height:140px;box-shadow:var(--shadow)}
+.col-h{padding:11px 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;font-weight:600}
+.col-h .bar{width:4px;height:16px;border-radius:2px}
+.col-h .cnt{margin-left:auto;font-size:12px;color:var(--sub);background:var(--bg);padding:1px 8px;border-radius:12px}
+.col-body{padding:10px;display:flex;flex-direction:column;gap:9px;flex:1}
+.card{border:1px solid var(--line);border-radius:9px;padding:10px;background:var(--bg);cursor:pointer;transition:.15s}
+.card:hover{border-color:var(--brand);transform:translateY(-1px)}
+.card .nm{font-weight:600;margin-bottom:6px;line-height:1.35}
+.card .meta{font-size:12px;color:var(--sub);display:flex;flex-wrap:wrap;gap:4px 10px}
+.card .tag{padding:1px 7px;border-radius:6px;background:var(--brand-soft);color:var(--brand)}
+.empty{font-size:12px;color:var(--sub);text-align:center;padding:18px 4px}
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:18px;z-index:100}
+.mask.show{display:flex}
+.modal{background:var(--card);border-radius:14px;width:100%;max-width:520px;max-height:90vh;overflow:auto;padding:20px}
+.modal h2{font-size:17px;margin:0 0 16px}
+.field{margin-bottom:13px}
+.field label{display:block;font-size:12px;color:var(--sub);margin-bottom:5px}
+.field input[type=text],.field input[type=date],.field textarea,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+.field textarea{resize:vertical;min-height:56px}
+select{cursor:pointer}
+.stage-sel{display:flex;flex-wrap:wrap;gap:6px}
+.stage-sel button{padding:6px 10px;font-size:12px}
+.stage-sel button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.people{position:relative}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-height:40px}
+.chip{background:var(--brand-soft);color:var(--brand);border-radius:6px;padding:3px 7px;font-size:12px;display:flex;align-items:center;gap:5px}
+.chip i{cursor:pointer;font-style:normal;opacity:.65}
+.dd{position:absolute;top:100%;left:0;right:0;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);margin-top:4px;z-index:20;display:none;overflow:hidden}
+.dd.show{display:block}
+.dd input{width:100%;border:0;border-bottom:1px solid var(--line);padding:9px 10px;background:var(--bg);color:var(--fg);font:inherit;outline:none}
+.dd .opt{padding:8px 10px;cursor:pointer;font-size:13px}
+.dd .opt:hover{background:var(--brand-soft)}
+.dd .opt.new{color:var(--brand);font-weight:600;border-top:1px solid var(--line)}
+.acts{display:flex;justify-content:space-between;gap:10px;margin-top:18px}
+.acts .right{display:flex;gap:8px}
+.danger{color:var(--danger);border-color:var(--danger)}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 18px;border-radius:8px;z-index:200;display:none;font-size:13px}
+.toast.show{display:block}
+.note{font-size:11px;color:var(--sub);line-height:1.5;margin-top:6px}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tabs button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:10px;overflow:hidden;box-shadow:var(--shadow)}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);font-size:13px}
+th{background:var(--bg);color:var(--sub);font-weight:600;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+</style>
+</head>
+<body>
+<header>
+  <h1>鉴定项目管理台</h1>
+  <span class="h-sub">待外检 → 外检完成 → 报告未完成 → 完成 → 未邮寄 → 已邮寄</span>
+  <span class="sync-pill"><span class="dot" id="dot"></span><span id="syncText">本地模式</span></span>
+  <button class="primary" onclick="openNew()">+ 新增项目</button>
+  <button onclick="openSettings()">同步设置</button>
+  <button onclick="exportJSON()">导出</button>
+  <button onclick="document.getElementById('imp').click()">导入</button>
+  <input type="file" id="imp" accept="application/json" hidden onchange="importJSON(event)" />
+</header>
+
+<div class="wrap">
+  <div class="stats" id="stats"></div>
+  <div class="tabs">
+    <button class="on" id="tabBoard" onclick="switchView('board')">看板</button>
+    <button id="tabTable" onclick="switchView('table')">表格</button>
+  </div>
+  <div id="viewBoard"><div class="board" id="board"></div></div>
+  <div id="viewTable" style="display:none"><table id="tbl"></table></div>
+  <p class="note">数据默认保存在本机浏览器；在「同步设置」里填写腾讯云 COS 信息后可实现多端同步。本工具仅作工作辅助，最终以国标要求及注册工程师签字为准。</p>
+</div>
+
+<div class="mask" id="mask">
+  <div class="modal" id="modal"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const STAGES=['待外检','外检完成','报告未完成','完成','未邮寄','已邮寄'];
+const STAGE_COLORS=['var(--s1)','var(--s2)','var(--s3)','var(--s4)','var(--s5)','var(--s6)'];
+const KEY_PROJECTS='appraisal_projects_v1', KEY_INSPECTORS='appraisal_inspectors_v1', KEY_REPORTERS='appraisal_reporters_v1';
+const KEY_COS='appraisal_cos_v1';
+let DB={projects:[],inspectors:[],reporters:[]}, COSCFG=null, cosClient=null, view='board';
+
+function load(){
+  try{DB.projects=JSON.parse(localStorage.getItem(KEY_PROJECTS)||'[]')}catch(e){DB.projects=[]}
+  try{DB.inspectors=JSON.parse(localStorage.getItem(KEY_INSPECTORS)||'[]')}catch(e){DB.inspectors=[]}
+  try{DB.reporters=JSON.parse(localStorage.getItem(KEY_REPORTERS)||'[]')}catch(e){DB.reporters=[]}
+  try{COSCFG=JSON.parse(localStorage.getItem(KEY_COS)||'null')}catch(e){COSCFG=null}
+}
+function saveLocal(){
+  localStorage.setItem(KEY_PROJECTS,JSON.stringify(DB.projects));
+  localStorage.setItem(KEY_INSPECTORS,JSON.stringify(DB.inspectors));
+  localStorage.setItem(KEY_REPORTERS,JSON.stringify(DB.reporters));
+}
+function uid(){return 'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2200)}
+
+function render(){
+  const counts=STAGES.map(s=>DB.projects.filter(p=>p.stage===s).length);
+  document.getElementById('stats').innerHTML=STAGES.map((s,i)=>`<div class="stat"><b style="color:${STAGE_COLORS[i]}">${counts[i]}</b><span>${s}</span></div>`).join('')+
+    `<div class="stat"><b>${DB.projects.length}</b><span>项目总数</span></div>`;
+  const board=document.getElementById('board');
+  board.innerHTML=STAGES.map((s,i)=>{
+    const list=DB.projects.filter(p=>p.stage===s);
+    const cards=list.length?list.map(p=>`<div class="card" onclick="edit('${p.id}')">
+      <div class="nm">${esc(p.name)}</div>
+      <div class="meta"><span class="tag">${esc(p.date||'未填日期')}</span></div>
+      <div class="meta" style="margin-top:5px">${p.inspectors&&p.inspectors.length?'检测:'+esc(p.inspectors.join('、')):''}</div>
+      <div class="meta">${p.reporter?'报告:'+esc(p.reporter):''}</div>
+    </div>`).join(''):`<div class="empty">暂无项目</div>`;
+    return `<div class="col"><div class="col-h"><span class="bar" style="background:${STAGE_COLORS[i]}"></span>${s}<span class="cnt">${list.length}</span></div><div class="col-body">${cards}</div></div>`;
+  }).join('');
+  renderTable();
+}
+function renderTable(){
+  const rows=DB.projects.map(p=>`<tr>
+    <td>${esc(p.name)}</td><td>${esc(p.date||'')}</td><td>${STAGES.indexOf(p.stage)>=0?p.stage:''}</td>
+    <td>${esc((p.inspectors||[]).join('、'))}</td><td>${esc(p.reporter||'')}</td>
+    <td><button onclick="edit('${p.id}')">编辑</button></td></tr>`).join('');
+  document.getElementById('tbl').innerHTML=`<thead><tr><th>项目名称</th><th>日期</th><th>阶段</th><th>检测人员</th><th>报告人员</th><th>操作</th></tr></thead><tbody>${rows||'<tr><td colspan="6" class="empty">暂无项目</td></tr>'}</tbody>`;
+}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function switchView(v){
+  view=v;
+  document.getElementById('viewBoard').style.display=v==='board'?'':'none';
+  document.getElementById('viewTable').style.display=v==='table'?'':'none';
+  document.getElementById('tabBoard').classList.toggle('on',v==='board');
+  document.getElementById('tabTable').classList.toggle('on',v==='table');
+}
+
+function openNew(){showEditor(null)}
+function edit(id){showEditor(DB.projects.find(p=>p.id===id))}
+function showEditor(p){
+  const isNew=!p;
+  p=p||{id:uid(),name:'',date:new Date().toISOString().slice(0,10),inspectors:[],reporter:'',stage:STAGES[0],note:''};
+  document.getElementById('modal').innerHTML=`<h2>${isNew?'新增项目':'编辑项目'}</h2>
+    <div class="field"><label>项目名称</label><input type="text" id="f_name" value="${esc(p.name)}" placeholder="如：XX小区1号楼可靠性鉴定"></div>
+    <div class="field"><label>日期</label><input type="date" id="f_date" value="${esc(p.date)}"></div>
+    <div class="field"><label>当前阶段</label><div class="stage-sel" id="f_stage">${STAGES.map((s,i)=>`<button data-s="${s}" class="${p.stage===s?'on':''}" onclick="pickStage('${s}')">${s}</button>`).join('')}</div></div>
+    <div class="field"><label>检测人员（可多选）</label><div class="people"><div class="chips" id="ins_chips" onclick="document.getElementById('ins_search').focus()"></div>
+      <div class="dd" id="ins_dd"><input type="text" id="ins_search" placeholder="输入或选择，回车新增" oninput="renderOpts('ins')" onkeydown="ddKey(event,'ins')"></div></div></div>
+    <div class="field"><label>报告人员</label><div class="people"><div class="chips" id="rep_chips" onclick="document.getElementById('rep_search').focus()"></div>
+      <div class="dd" id="rep_dd"><input type="text" id="rep_search" placeholder="输入或选择，回车新增" oninput="renderOpts('rep')" onkeydown="ddKey(event,'rep')"></div></div></div>
+    <div class="field"><label>备注</label><textarea id="f_note" placeholder="选填">${esc(p.note||'')}</textarea></div>
+    <div class="acts"><div>${isNew?'':`<button class="danger" onclick="del('${p.id}')">删除</button>`}</div>
+      <div class="right"><button onclick="closeMask()">取消</button><button class="primary" onclick="save('${p.id}',${isNew})">保存</button></div></div>`;
+  window._edit=p; window._stage=p.stage;
+  window._ins=[...(p.inspectors||[])]; window._rep=p.reporter?[p.reporter]:[];
+  renderChips('ins');renderChips('rep');
+  document.getElementById('mask').classList.add('show');
+}
+function pickStage(s){window._stage=s;document.querySelectorAll('#f_stage button').forEach(b=>b.classList.toggle('on',b.dataset.s===s))}
+function renderChips(kind){
+  const arr=kind==='ins'?window._ins:window._rep;
+  const el=document.getElementById(kind+'_chips');
+  el.innerHTML=arr.map((v,i)=>`<span class="chip">${esc(v)}<i onclick="event.stopPropagation();removePerson('${kind}',${i})">×</i></span>`).join('')+
+    `<span style="font-size:12px;color:var(--sub);align-self:center">${arr.length?'':'点击选择人员'}</span>`;
+}
+function removePerson(kind,i){(kind==='ins'?window._ins:window._rep).splice(i,1);renderChips(kind)}
+function pool(kind){return (kind==='ins'?DB.inspectors:DB.reporters).filter(x=>!(kind==='ins'?window._ins:window._rep).includes(x))}
+function renderOpts(kind){
+  const q=document.getElementById(kind+'_search').value.trim();
+  const list=pool(kind).filter(x=>!q||x.includes(q));
+  const dd=document.getElementById(kind+'_dd');
+  dd.innerHTML=`<input type="text" id="${kind}_search" value="${esc(q)}" placeholder="输入或选择，回车新增" oninput="renderOpts('${kind}')" onkeydown="ddKey(event,'${kind}')">`+
+    list.map(x=>`<div class="opt" onclick="addPerson('${kind}','${esc(x)}')">${esc(x)}</div>`).join('')+
+    (q?`<div class="opt new" onclick="addPerson('${kind}','${esc(q)}')">+ 新增「${esc(q)}」</div>`:'');
+  document.getElementById(kind+'_search').focus();
+}
+function ddKey(e,kind){
+  if(e.key==='Enter'){e.preventDefault();const v=document.getElementById(kind+'_search').value.trim();if(v)addPerson(kind,v)}
+  if(e.key==='Escape')document.getElementById(kind+'_dd').classList.remove('show');
+}
+function addPerson(kind,v){
+  v=v.trim();if(!v)return;
+  const arr=kind==='ins'?window._ins:window._rep;
+  const master=kind==='ins'?DB.inspectors:DB.reporters;
+  if(!arr.includes(v))arr.push(v);
+  if(!master.includes(v)){master.push(v);saveLocal()}
+  renderChips(kind);
+  document.getElementById(kind+'_dd').classList.remove('show');
+}
+document.addEventListener('click',e=>{
+  ['ins','rep'].forEach(k=>{const dd=document.getElementById(k+'_dd');if(dd&&!e.target.closest('.people'))dd.classList.remove('show')});
+});
+document.addEventListener('focusin',e=>{
+  if(e.target.id==='ins_search'||e.target.id==='rep_search'){const k=e.target.id.slice(0,3);document.getElementById(k+'_dd').classList.add('show');renderOpts(k)}
+});
+function save(id,isNew){
+  const p={id,name:document.getElementById('f_name').value.trim(),date:document.getElementById('f_date').value,
+    stage:window._stage,inspectors:window._ins.slice(),reporter:window._rep[0]||'',note:document.getElementById('f_note').value.trim()};
+  if(!p.name){toast('请填写项目名称');return}
+  if(isNew)DB.projects.push(p);else{const i=DB.projects.findIndex(x=>x.id===id);if(i>=0)DB.projects[i]=p}
+  saveLocal();render();closeMask();toast('已保存');autoSync();
+}
+function del(id){if(!confirm('确定删除该项目？'))return;DB.projects=DB.projects.filter(p=>p.id!==id);saveLocal();render();closeMask();autoSync()}
+function closeMask(){document.getElementById('mask').classList.remove('show')}
+
+function exportJSON(){
+  const blob=new Blob([JSON.stringify(DB,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='鉴定项目数据_'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);
+}
+function importJSON(e){
+  const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{try{const d=JSON.parse(r.result);
+    if(Array.isArray(d.projects))DB.projects=d.projects;
+    if(Array.isArray(d.inspectors))DB.inspectors=d.inspectors;
+    if(Array.isArray(d.reporters))DB.reporters=d.reporters;
+    saveLocal();render();toast('导入成功');autoSync();
+  }catch(err){toast('文件格式错误')}};
+  r.readAsText(f);e.target.value='';
+}
+
+function setSync(status,text){
+  const d=document.getElementById('dot');d.className='dot'+(status?' '+status:'');
+  document.getElementById('syncText').textContent=text;
+}
+function getCos(){
+  if(!COSCFG){toast('请先配置同步');openSettings();return null}
+  if(!cosClient)cosClient=new COS({SecretId:COSCFG.secretId,SecretKey:COSCFG.secretKey});
+  return cosClient;
+}
+function cosParams(){return {Bucket:COSCFG.bucket,Region:COSCFG.region,Key:COSCFG.key}}
+function autoSync(){if(COSCFG)upload()}
+function upload(){
+  const c=getCos();if(!c)return;setSync('warn','同步中…');
+  c.putObject({...cosParams(),Body:JSON.stringify(DB)},err=>{
+    if(err){setSync('err','上传失败');toast('上传失败:'+(err.message||err.code))}
+    else{setSync('ok','已同步 '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}))}
+  });
+}
+function download(){
+  const c=getCos();if(!c)return;setSync('warn','拉取中…');
+  c.getObject(cosParams(),(err,data)=>{
+    if(err){setSync('err','拉取失败');toast('拉取失败:'+(err.message||err.code));return}
+    try{const d=JSON.parse(data.Body.toString());
+      if(Array.isArray(d.projects))DB.projects=d.projects;
+      if(Array.isArray(d.inspectors))DB.inspectors=d.inspectors;
+      if(Array.isArray(d.reporters))DB.reporters=d.reporters;
+      saveLocal();render();setSync('ok','已拉取');toast('已从云端拉取');
+    }catch(e){setSync('err','数据解析失败');toast('云端数据格式错误')}
+  });
+}
+function openSettings(){
+  const c=COSCFG||{secretId:'',secretKey:'',bucket:'',region:'ap-guangzhou',key:'appraisal-dashboard/data.json'};
+  document.getElementById('modal').innerHTML=`<h2>腾讯云 COS 同步设置</h2>
+    <div class="field"><label>SecretId</label><input type="text" id="c_sid" value="${esc(c.secretId)}"></div>
+    <div class="field"><label>SecretKey</label><input type="text" id="c_skey" value="${esc(c.secretKey)}"></div>
+    <div class="field"><label>Bucket（如 mybucket-1250000000）</label><input type="text" id="c_bucket" value="${esc(c.bucket)}"></div>
+    <div class="field"><label>Region（如 ap-guangzhou）</label><input type="text" id="c_region" value="${esc(c.region)}"></div>
+    <div class="field"><label>存储路径 Key</label><input type="text" id="c_key" value="${esc(c.key)}"></div>
+    <p class="note">密钥仅保存在本机浏览器，不经过任何代理，由浏览器直连腾讯云 COS。请在 COS 控制台为该 Bucket 开启跨域访问（CORS），允许来源填 * 或你的发布域名。</p>
+    <div class="acts"><div><button class="danger" onclick="clearCos()">关闭同步</button></div>
+      <div class="right"><button onclick="closeMask()">取消</button><button onclick="download()">从云端拉取</button><button class="primary" onclick="saveCos()">保存并上传</button></div></div>`;
+  document.getElementById('mask').classList.add('show');
+}
+function saveCos(){
+  COSCFG={secretId:document.getElementById('c_sid').value.trim(),secretKey:document.getElementById('c_skey').value.trim(),
+    bucket:document.getElementById('c_bucket').value.trim(),region:document.getElementById('c_region').value.trim(),
+    key:document.getElementById('c_key').value.trim()||'appraisal-dashboard/data.json'};
+  localStorage.setItem(KEY_COS,JSON.stringify(COSCFG));cosClient=null;
+  closeMask();toast('同步配置已保存');upload();
+}
+function clearCos(){COSCFG=null;cosClient=null;localStorage.removeItem(KEY_COS);closeMask();setSync('','本地模式');toast('已关闭同步')}
+
+load();render();
+if(COSCFG){setSync('warn','连接云端…');download()}
+</script>
+</body>
+</html>
