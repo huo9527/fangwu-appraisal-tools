@@ -286,16 +286,26 @@ function openSettings(){
     <div class="field"><label>Region（如 ap-guangzhou）</label><input type="text" id="c_region" value="${esc(c.region)}"></div>
     <div class="field"><label>存储路径 Key</label><input type="text" id="c_key" value="${esc(c.key)}"></div>
     <p class="note">密钥仅保存在本机浏览器，不经过任何代理，由浏览器直连腾讯云 COS。请在 COS 控制台为该 Bucket 开启跨域访问（CORS），允许来源填 * 或你的发布域名。</p>
+    <p class="note" style="color:var(--warn)">新电脑首次配置：请点「仅保存配置」，再点「从云端拉取」把项目数据取下来。切勿直接点「上传本机」，否则会用本机空数据覆盖云端。</p>
     <div class="acts"><div><button class="danger" onclick="clearCos()">关闭同步</button></div>
-      <div class="right"><button onclick="closeMask()">取消</button><button onclick="download()">从云端拉取</button><button class="primary" onclick="saveCos()">保存并上传</button></div></div>`;
+      <div class="right"><button onclick="closeMask()">取消</button><button onclick="saveCosOnly()">仅保存配置</button><button onclick="download()">从云端拉取</button><button class="primary" onclick="saveAndUpload()">上传本机</button></div></div>`;
   document.getElementById('mask').classList.add('show');
 }
-function saveCos(){
-  COSCFG={secretId:document.getElementById('c_sid').value.trim(),secretKey:document.getElementById('c_skey').value.trim(),
+function collectCos(){
+  return {secretId:document.getElementById('c_sid').value.trim(),secretKey:document.getElementById('c_skey').value.trim(),
     bucket:document.getElementById('c_bucket').value.trim(),region:document.getElementById('c_region').value.trim(),
     key:document.getElementById('c_key').value.trim()||'appraisal-dashboard/data.json'};
+}
+function saveCosOnly(){
+  COSCFG=collectCos();
   localStorage.setItem(KEY_COS,JSON.stringify(COSCFG));cosClient=null;
-  closeMask();toast('同步配置已保存');upload();
+  closeMask();setSync('','已配置');toast('配置已保存，请点「从云端拉取」');
+}
+function saveAndUpload(){
+  if(!confirm('确定用本机数据覆盖云端？新电脑首次使用请勿点此项，以免清空云端项目。'))return;
+  COSCFG=collectCos();
+  localStorage.setItem(KEY_COS,JSON.stringify(COSCFG));cosClient=null;
+  closeMask();toast('正在上传本机数据');upload();
 }
 function clearCos(){COSCFG=null;cosClient=null;localStorage.removeItem(KEY_COS);closeMask();setSync('','本地模式');toast('已关闭同步')}
 
